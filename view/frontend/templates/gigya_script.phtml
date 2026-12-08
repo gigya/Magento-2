@@ -1,4 +1,8 @@
 <?php
+use Magento\Framework\View\Helper\SecureHtmlRenderer;
+
+/** @var SecureHtmlRenderer $secureRenderer */
+
 /*
  * Add Gigya script to page body.
  * Defined in view/frontend/layout/default.xml
@@ -10,7 +14,11 @@
 $scriptDomain = $block->getScriptsHelper()->getGigyaScriptDomain();
 ?>
 
-<script>
+<?php
+ob_start();
+try {
+    ?>
+
     var login_state_url = "<?php echo $block->getMagentoLoginStateUrl(); ?>";
     var logout_url = "<?php echo $block->getLogoutUrl(); ?>";
     var login_post_url = "<?php echo $block->getPostActionUrl(); ?>";
@@ -22,8 +30,18 @@ $scriptDomain = $block->getScriptsHelper()->getGigyaScriptDomain();
     var gigya_processing_customer_request = false;
 
     var m;
-</script>
-<script>
+<?php
+    $script = ob_get_contents();
+} finally {
+    ob_end_clean();
+}
+?>
+<?= /* @noEscape */ $secureRenderer->renderTag('script', [], $script, false) ?>
+<?php
+ob_start();
+try {
+    ?>
+
     require([
         "jquery",
         "gigya_script"
@@ -75,5 +93,11 @@ $scriptDomain = $block->getScriptsHelper()->getGigyaScriptDomain();
             });
         }
     });
-</script>
+<?php
+    $script = ob_get_contents();
+} finally {
+    ob_end_clean();
+}
+?>
+<?= /* @noEscape */ $secureRenderer->renderTag('script', [], $script, false) ?>
 <?php echo $block->getChildHtml('GigyaModalLogin'); ?>

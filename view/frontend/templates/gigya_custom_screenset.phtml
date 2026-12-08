@@ -1,4 +1,8 @@
 <?php
+use Magento\Framework\View\Helper\SecureHtmlRenderer;
+
+/** @var SecureHtmlRenderer $secureRenderer */
+
 $element_id = str_replace(' ', '_', $block->getData('element_id'));
 if (strlen($element_id) > 64):
     $element_id = substr($element_id, 0, 64);
@@ -11,7 +15,11 @@ $id                = 'gigya-screenset-' . $element_id . '-' . $display;
 
 if ($screenset_data !== false):
     ?>
-<script>
+    <?php
+    ob_start();
+    try {
+        ?>
+
     window.gigyaInit = window.gigyaInit || [];
     var screenSetParams = {
         screenSet : "<?php echo $screenset_data['desktop_screen']; ?>",
@@ -26,7 +34,13 @@ if ($screenset_data !== false):
     <?php endif; ?>
     var screenSet_<?php echo $element_id; ?> = {"function": "accounts.showScreenSet", "parameters": screenSetParams};
     window.gigyaInit.push(screenSet_<?php echo $element_id; ?>);
-</script>
+<?php
+    $script = ob_get_contents();
+} finally {
+    ob_end_clean();
+}
+?>
+    <?= /* @noEscape */ $secureRenderer->renderTag('script', [], $script, false) ?>
     <?php
     if ($display == 'embed'):
         ?>
@@ -48,7 +62,11 @@ if ($screenset_data !== false):
         </a>
     </div>
     <div id="<?php echo $id; ?>" style="display:none;"></div>
-    <script>
+        <?php
+        ob_start();
+        try {
+            ?>
+
         require(
             [
                 'jquery',
@@ -81,7 +99,13 @@ if ($screenset_data !== false):
                 });
             }
         );
-    </script>
+    <?php
+        $script = ob_get_contents();
+    } finally {
+        ob_end_clean();
+    }
+    ?>
+        <?= /* @noEscape */ $secureRenderer->renderTag('script', [], $script, false) ?>
         <?php
     endif;
 else:
