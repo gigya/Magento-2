@@ -1,4 +1,8 @@
 <?php
+use Magento\Framework\View\Helper\SecureHtmlRenderer;
+
+/** @var SecureHtmlRenderer $secureRenderer */
+
 /**
  * output Gigya registration form html.
  * defined in GigyaIM\view\frontend\layout\customer_account_create.xml
@@ -16,7 +20,11 @@
 ?>
 
 <div id="gigya-register" class="gigya-register gigya-loader-location"></div>
-<script>
+<?php
+ob_start();
+try {
+    ?>
+
     window.gigyaInit = window.gigyaInit || [];
     var screenSetParams = {
         screenSet : "<?php echo $block->getLoginDesktopScreensetId() ?>",
@@ -27,4 +35,10 @@
     };
     var raasRegisterScreen = {"function": "accounts.showScreenSet", "parameters": screenSetParams};
     window.gigyaInit.push(raasRegisterScreen);
-</script>
+<?php
+    $script = ob_get_contents();
+} finally {
+    ob_end_clean();
+}
+?>
+<?= /* @noEscape */ $secureRenderer->renderTag('script', [], $script, false) ?>

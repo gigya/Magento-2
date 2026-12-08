@@ -1,4 +1,8 @@
 <?php
+use Magento\Framework\View\Helper\SecureHtmlRenderer;
+
+/** @var SecureHtmlRenderer $secureRenderer */
+
 /** @var \Gigya\GigyaIM\Block\Account\Dashboard\GigyaInfo $block */
 ?>
 
@@ -7,7 +11,11 @@
     <div class="block-content">
         <div id="gigya-edit-profile" class="gigya-edit-profile gigya-loader-location"></div>
         <?php echo $block->getBlockHtml('formkey'); ?>
-        <script>
+        <?php
+        ob_start();
+        try {
+            ?>
+
             window.gigyaInit = window.gigyaInit || [];
             var screenSetParams = {
                 screenSet : "<?php echo $block->getProfileDesktopScreensetId() ?>",
@@ -20,6 +28,12 @@
             };
             var raasInfoScreen = {"function": "accounts.showScreenSet", "parameters": screenSetParams};
             window.gigyaInit.push(raasInfoScreen);
-        </script>
+        <?php
+            $script = ob_get_contents();
+        } finally {
+            ob_end_clean();
+        }
+        ?>
+<?= /* @noEscape */ $secureRenderer->renderTag('script', [], $script, false) ?>
     </div>
 </div>

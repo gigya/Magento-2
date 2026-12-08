@@ -1,4 +1,8 @@
 <?php
+use Magento\Framework\View\Helper\SecureHtmlRenderer;
+
+/** @var SecureHtmlRenderer $secureRenderer */
+
 /**
  * Output Gigya login form html.
  * defined in GigyaIM\view\frontend\layout\customer_account_login.xml
@@ -24,7 +28,11 @@ $placeholderElementId = $display == 'embed' ? 'gigya-login-embed' : 'gigya-login
             <!-- Gigya login screen placeholder - id can be dynamic: -->
             <div id="<?php echo $placeholderElementId; ?>" class="gigya-login gigya-loader-location"></div>
         <?php endif; ?>
-        <script>
+        <?php
+        ob_start();
+        try {
+            ?>
+
             // add Raas login screens function to Gigya init.
             window.gigyaInit = window.gigyaInit || [];
             var <?php echo $display; ?>LoginScreenSetParams = {
@@ -44,7 +52,13 @@ $placeholderElementId = $display == 'embed' ? 'gigya-login-embed' : 'gigya-login
                    The popup queues <?php echo $display; ?>RaasLoginScreen itself when it opens:
                    see js/model/authentication-popup.js and js/view/authentication.js. */
 	    <?php endif; ?>
-        </script>
+        <?php
+            $script = ob_get_contents();
+        } finally {
+            ob_end_clean();
+        }
+        ?>
+<?= /* @noEscape */ $secureRenderer->renderTag('script', [], $script, false) ?>
 
         <form id="gigya_login_post" method="POST" action="<?= $block->getPostActionUrl() ?>">
             <?php echo $block->getBlockHtml('formkey'); ?>
