@@ -11,11 +11,11 @@ $scriptDomain = $block->getScriptsHelper()->getGigyaScriptDomain();
 ?>
 
 <script>
-    var login_state_url = "<?php echo $block->getMagentoLoginStateUrl(); ?>";
-    var logout_url = "<?php echo $block->getLogoutUrl(); ?>";
-    var login_post_url = "<?php echo $block->getPostActionUrl(); ?>";
-    var edit_post_url = "<?php echo $block->getUrl('customer/account/editPost'); ?>";
-    var login_url = "<?php echo $block->getLoginUrl(); ?>";
+    var login_state_url = "<?= $escaper->escapeJs($block->getMagentoLoginStateUrl()) ?>";
+    var logout_url = "<?= $escaper->escapeJs($block->getLogoutUrl()) ?>";
+    var login_post_url = "<?= $escaper->escapeJs($block->getPostActionUrl()) ?>";
+    var edit_post_url = "<?= $escaper->escapeJs($block->getUrl('customer/account/editPost')) ?>";
+    var login_url = "<?= $escaper->escapeJs($block->getLoginUrl()) ?>";
     var magento_user_logged_in = false;
     var enable_login = true;
     var gigya_enabled = <?php echo $block->isGigyaEnabled() ? 'true' : 'false'; ?>;
@@ -44,9 +44,9 @@ $scriptDomain = $block->getScriptsHelper()->getGigyaScriptDomain();
             };
 
             gigyaMage2.Functions.loadGigyaScript(
-                "<?php echo $block->getGigyaApiKey() ?>",
-                "<?php echo $block->getLanguage() ?>",
-                <?php echo $scriptDomain ? '"'.$scriptDomain.'"' : 'false' ?>
+                "<?= $escaper->escapeJs($block->getGigyaApiKey()) ?>",
+                "<?= $escaper->escapeJs((string)$block->getLanguage()) ?>",
+                <?= $scriptDomain ? '"' . $escaper->escapeJs($scriptDomain) . '"' : 'false' ?>
             );
         };
 

@@ -28,7 +28,7 @@ class Login extends AbstractHelper
         $key = $request->getParam('key');
         $salt = '1234';
 
-        if (!is_string($guid) || !is_string($key) || $guid === '' || $key === '') {
+        if (!is_string($guid) || !is_string($key)) {
             return false;
         }
 

@@ -172,14 +172,10 @@ class Login extends AbstractLogin
             } catch (InvalidArgumentException $e) {
                 $loginDataObject = [];
             }
-            if (!is_array($loginDataObject)) {
-                $loginDataObject = [];
-            }
             $guid = $loginDataObject['UID'] ?? '';
             $request = $this->getRequest();
 
             if ($this->formKeyValidator->validate($request)
-                && is_string($guid)
                 && $guid !== ''
                 && $guid === $request->getParam('guid')
                 && $this->loginHelper->validateAutoLoginParameters($request)

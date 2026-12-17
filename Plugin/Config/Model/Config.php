@@ -149,17 +149,21 @@ class Config
 
         foreach ($groups['general']['fields'] as $key => $value) {
             if (isset($value['inherit']) && $value['inherit'] == 1) {
-                $settings[$key] = $currentSettings[$key];
+                if ($key !== 'app_secret' && $key !== 'rsa_private_key' && isset($currentSettings[$key])) {
+                    $settings[$key] = $currentSettings[$key];
+                }
             } elseif (isset($value['value'])) {
                 $settings[$key] = $value['value'];
             }
         }
 
         if ($settings['authentication_mode'] == 'user_rsa') {
-            $settings['rsa_private_key_decrypted'] = true;
+            if (isset($settings['rsa_private_key'])) {
+                $settings['rsa_private_key_decrypted'] = true;
+            }
             unset($settings['app_secret']); /* Remove secret key if RSA auth method has been chosen */
         } else {
-            if ($settings['app_secret'] == '******') {
+            if (!isset($settings['app_secret']) || $settings['app_secret'] == '******') {
                 unset($settings['app_secret']);
             } else {
                 $settings['app_secret_decrypted'] = true;
@@ -179,6 +183,10 @@ class Config
      */
     public function validateSettings($settings, $scopeType, $scopeCode)
     {
+        if (empty($settings['api_key']) || empty($settings['app_key'])) {
+            throw new LocalizedException(__('API key and application key are required'));
+        }
+
         $currentSettings = $this->gigyaConfig->getGigyaGeneralConfig($scopeType, $scopeCode);
 
         if (empty($currentSettings)) {

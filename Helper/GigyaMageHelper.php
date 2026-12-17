@@ -4,8 +4,10 @@
  */
 namespace Gigya\GigyaIM\Helper;
 
+use DomainException;
 use Exception;
 use Firebase\JWT\JWT;
+use Firebase\JWT\Key;
 use Gigya\GigyaIM\Api\GigyaAccountServiceInterface;
 use Gigya\GigyaIM\Helper\CmsStarterKit\GSApiException;
 use Gigya\GigyaIM\Model\Config\Source\Domain;
@@ -19,6 +21,7 @@ use Gigya\GigyaIM\Model\Config;
 use Gigya\GigyaIM\Model\SettingsFactory;
 use Gigya\GigyaIM\Encryption\Encryptor;
 use InvalidArgumentException;
+use UnexpectedValueException;
 use Magento\Customer\Api\Data\CustomerInterface;
 use Magento\Framework\App\ObjectManager;
 use Magento\Store\Model\ScopeInterface;
@@ -101,13 +104,6 @@ class GigyaMageHelper extends AbstractHelper
         $this->dir = $dir;
 
         $this->setGigyaSettings();
-
-        try {
-            $authKey = ($this->authMode == 'user_rsa') ? $this->getPrivateKey() : $this->getAppSecret();
-            $this->gigyaApiHelper = new GigyaApiHelper($this->apiKey, $this->appKey, $authKey, $this->apiDomain, $this->dir, $this->authMode);
-        } catch (Exception $e) {
-//            return false;
-        }
     }
 
     /**
@@ -269,6 +265,8 @@ class GigyaMageHelper extends AbstractHelper
             $this->setAppSecret((isset($settings['app_secret_decrypted']) && $settings['app_secret_decrypted'] === true) ?
                 $settings['app_secret'] : $this->encryptor->decrypt($settings['app_secret']));
         }
+
+        $this->gigyaApiHelper = null;
     }
 
     /**
@@ -578,12 +576,47 @@ class GigyaMageHelper extends AbstractHelper
             return true;
         }
 
-        $value = preg_replace('/^(\d+)_.*$/', '$1', $value);
-        if (is_numeric($value)) {
-            $value = (int)$value;
-            return ($value < time());
+        $expiration = $this->getVerifiedExpCookieExpiration($value);
+
+        return ($expiration === null || $expiration < time());
+    }
+
+    protected function getVerifiedExpCookieExpiration(string $value): ?int
+    {
+        $loginToken = explode("|", trim((string)$this->cookieManager->getCookie("glt_" . $this->getApiKey())))[0];
+        if ($loginToken === '') {
+            return null;
         }
-        return true;
+
+        if ($this->getAuthMode() == 'user_rsa') {
+            $privateKey = openssl_pkey_get_private($this->getPrivateKey());
+            if ($privateKey === false) {
+                return null;
+            }
+
+            try {
+                $payload = JWT::decode($value, new Key(openssl_pkey_get_details($privateKey)['key'], 'RS256'));
+            } catch (UnexpectedValueException|DomainException|InvalidArgumentException $e) {
+                $this->logger->debug('Invalid session expiration cookie: ' . $e->getMessage());
+                return null;
+            }
+
+            if (($payload->aud ?? null) !== 'gltexp' || !hash_equals($loginToken, $payload->sub)) {
+                return null;
+            }
+
+            return (int)$payload->exp;
+        }
+
+        $expiration = strstr($value, '_', true);
+        if ($expiration === false) {
+            return null;
+        }
+        $applicationKey = $this->getAppKey();
+        $expectedValue = $expiration . "_" . $applicationKey . "_"
+            . SigUtils::calcSignature($loginToken . "_" . $expiration . "_" . $applicationKey, $this->getAppSecret());
+
+        return hash_equals($expectedValue, $value) ? (int)$expiration : null;
     }
 
     /**
