@@ -12,9 +12,14 @@ use Magento\Framework\App\Helper\AbstractHelper;
 use Magento\Framework\App\Helper\Context;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Exception\NoSuchEntityException;
+use Magento\Framework\App\ObjectManager;
+use Magento\Framework\Mail\AddressConverter;
+use Magento\Framework\Mail\EmailMessageInterfaceFactory;
+use Magento\Framework\Mail\MimeInterface;
+use Magento\Framework\Mail\MimeMessageInterfaceFactory;
+use Magento\Framework\Mail\MimePartInterfaceFactory;
+use Magento\Framework\Mail\TransportInterfaceFactory;
 use Magento\Store\Model\StoreManagerInterface;
-use Zend_Mail;
-use Zend_Mail_Exception;
 
 class GigyaCronHelper extends AbstractHelper
 {
@@ -36,6 +41,16 @@ class GigyaCronHelper extends AbstractHelper
     /** @var GigyaLogger */
     protected GigyaLogger $logger;
 
+    protected EmailMessageInterfaceFactory $emailMessageFactory;
+
+    protected MimeMessageInterfaceFactory $mimeMessageFactory;
+
+    protected MimePartInterfaceFactory $mimePartFactory;
+
+    protected AddressConverter $addressConverter;
+
+    protected TransportInterfaceFactory $transportFactory;
+
     /**
      * GigyaCronHelper constructor.
      *
@@ -54,7 +69,12 @@ class GigyaCronHelper extends AbstractHelper
         FilterGroup $filterGroup,
         FilterBuilder $filterBuilder,
         StoreManagerInterface $storeManager,
-        GigyaLogger $logger
+        GigyaLogger $logger,
+        ?EmailMessageInterfaceFactory $emailMessageFactory = null,
+        ?MimeMessageInterfaceFactory $mimeMessageFactory = null,
+        ?MimePartInterfaceFactory $mimePartFactory = null,
+        ?AddressConverter $addressConverter = null,
+        ?TransportInterfaceFactory $transportFactory = null
     ) {
         parent::__construct($context);
 
@@ -64,6 +84,17 @@ class GigyaCronHelper extends AbstractHelper
         $this->filterBuilder = $filterBuilder;
         $this->storeManager = $storeManager;
         $this->logger = $logger;
+
+        $this->emailMessageFactory = $emailMessageFactory
+            ?? ObjectManager::getInstance()->get(EmailMessageInterfaceFactory::class);
+        $this->mimeMessageFactory = $mimeMessageFactory
+            ?? ObjectManager::getInstance()->get(MimeMessageInterfaceFactory::class);
+        $this->mimePartFactory = $mimePartFactory
+            ?? ObjectManager::getInstance()->get(MimePartInterfaceFactory::class);
+        $this->addressConverter = $addressConverter
+            ?? ObjectManager::getInstance()->get(AddressConverter::class);
+        $this->transportFactory = $transportFactory
+            ?? ObjectManager::getInstance()->get(TransportInterfaceFactory::class);
     }
 
     /**
@@ -170,9 +201,6 @@ class GigyaCronHelper extends AbstractHelper
             return false;
         }
 
-        /* Generic email sender init */
-        $email_sender = new Zend_Mail();
-
         /* Set email body */
         $email_body = $custom_email_body;
         if (empty($custom_email_body)) {
@@ -189,19 +217,38 @@ class GigyaCronHelper extends AbstractHelper
 
         try {
             $email_subject = 'Gigya job of type ' . $job_type . ' ' . $job_status . ' on website ' . $this->storeManager->getStore()->getBaseUrl();
-            $email_from = $email_to[0];
 
-            $email_sender->setSubject($email_subject);
-            $email_sender->setBodyText($email_body);
-            $email_sender->setFrom($email_from, $job_type . ' cron');
-            $email_sender->addTo($email_to);
-            $email_sender->send();
+            if (!$this->sendPlainTextEmail((array)$email_to, $job_type . ' cron', $email_subject, $email_body)) {
+                return false;
+            }
 
-            $this->logger->info($job_type . ' cron: mail sent to: ' . implode(', ', $email_to) . ' with status ' . $job_status);
-        } catch (Zend_Mail_Exception $e) {
+            $this->logger->info(
+                $job_type . ' cron: mail sent to: ' . implode(', ', (array)$email_to) . ' with status ' . $job_status
+            );
+        } catch (\Exception $e) {
             $this->logger->warning($job_type . ' cron: unable to send email: ' . $e->getMessage());
             return false;
         }
+
+        return true;
+    }
+
+    public function sendPlainTextEmail(array $email_to, string $from_name, string $subject, string $body): bool
+    {
+        $email_to = array_values(array_filter(array_map('trim', array_map('strval', $email_to)), 'strlen'));
+        if (empty($email_to)) {
+            return false;
+        }
+
+        $part = $this->mimePartFactory->create(['content' => $body, 'type' => MimeInterface::TYPE_TEXT]);
+        $message = $this->emailMessageFactory->create([
+            'body' => $this->mimeMessageFactory->create(['parts' => [$part]]),
+            'subject' => $subject,
+            'from' => [$this->addressConverter->convert($email_to[0], $from_name)],
+            'to' => $this->addressConverter->convertMany($email_to),
+        ]);
+
+        $this->transportFactory->create(['message' => $message])->sendMessage();
 
         return true;
     }

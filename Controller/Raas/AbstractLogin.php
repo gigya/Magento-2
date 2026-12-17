@@ -46,7 +46,7 @@ use Magento\Framework\Controller\Result\Forward;
 use Magento\Customer\Api\CustomerRepositoryInterface;
 use Gigya\GigyaIM\Helper\GigyaSyncHelper;
 use Magento\Framework\Controller\Result\JsonFactory;
-use Zend\Http\Header\Location;
+use Laminas\Http\Header\Location;
 
 abstract class AbstractLogin extends AbstractAccount
 {

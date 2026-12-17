@@ -25,8 +25,13 @@ class Login extends AbstractHelper
     {
         $domain = preg_replace('/^([^:]+)((\:\d+)?)$/', '$1', $this->host);
         $guid = $request->getParam('guid');
+        $key = $request->getParam('key');
         $salt = '1234';
 
-        return $request->getParam('key') == base64_encode($domain.$guid.$salt);
+        if (!is_string($guid) || !is_string($key) || $guid === '' || $key === '') {
+            return false;
+        }
+
+        return hash_equals(base64_encode($domain . $guid . $salt), $key);
     }
 }

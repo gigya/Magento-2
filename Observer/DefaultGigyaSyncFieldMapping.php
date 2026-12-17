@@ -8,8 +8,7 @@ use Magento\Customer\Model\Data\Customer;
 use Magento\Framework\Event\ObserverInterface;
 use Magento\Framework\Event\Observer;
 use Gigya\GigyaIM\Model\Config as GigyaConfig;
-use Zend_Date;
-use Zend_Date_Exception;
+use DateTimeImmutable;
 
 /**
  * DefaultCMSSyncFieldMapping
@@ -34,8 +33,6 @@ class DefaultGigyaSyncFieldMapping implements ObserverInterface
      * Method execute
      *
      * @param Observer $observer
-     *
-     * @throws Zend_Date_Exception
      */
     public function execute(Observer $observer)
     {
@@ -66,14 +63,14 @@ class DefaultGigyaSyncFieldMapping implements ObserverInterface
             $dob = $magentoCustomer->getDob();
 
             if ($dob !== null && trim($dob) !== '') {
-                $date = new Zend_Date($dob, 'YYYY-MM-dd');
-                $birthYear = (int)$date->get(Zend_Date::YEAR);
-                $birthMonth = (int)$date->get(Zend_Date::MONTH);
-                $birthDay = (int)$date->get(Zend_Date::DAY);
+                $dobDate = substr(trim($dob), 0, 10);
+                $date = DateTimeImmutable::createFromFormat('!Y-m-d', $dobDate);
 
-                $gigyaProfile->setBirthDay($birthDay);
-                $gigyaProfile->setBirthMonth($birthMonth);
-                $gigyaProfile->setBirthYear($birthYear);
+                if ($date !== false && $date->format('Y-m-d') === $dobDate) {
+                    $gigyaProfile->setBirthDay((int)$date->format('j'));
+                    $gigyaProfile->setBirthMonth((int)$date->format('n'));
+                    $gigyaProfile->setBirthYear((int)$date->format('Y'));
+                }
             }
         }
     }

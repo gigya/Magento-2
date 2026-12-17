@@ -22,7 +22,6 @@ use Magento\Framework\Registry;
 use Magento\Store\Model\StoreManagerInterface;
 use Zend_Db;
 use Zend_Db_Select;
-use Zend_Mail;
 
 class UserDeletion
 {
@@ -199,16 +198,12 @@ class UserDeletion
                 ]
             );
 
-            $s3_client->getObject([
+            $result = $s3_client->getObject([
                 'Bucket' => $credentials['bucket'],
                 'Key' => $file,
-                'SaveAs' => 'gigya_user_deletion.tmp',
             ]);
 
-            $csv_contents = file_get_contents('gigya_user_deletion.tmp');
-            if (file_exists('gigya_user_deletion.tmp')) {
-                unlink('gigya_user_deletion.tmp');
-            }
+            $csv_contents = (string)$result['Body'];
         } catch (S3Exception $e) {
             error_log('Error connecting Gigya user deletion to AWS A3 on Get File Contents: ' . $e->getMessage() . '. Please check your credentials.');
             return false;
@@ -401,9 +396,6 @@ class UserDeletion
                 $job_failed = false;
             }
 
-            /* Generic email sender init */
-            $email_sender = new Zend_Mail();
-
             if ($job_failed) {
                 /* Params for email */
                 $job_status = 'failed';
@@ -427,16 +419,20 @@ class UserDeletion
 
             try {
                 $email_subject = 'Gigya user deletion ' . $job_status . ' on website ' . $this->storeManager->getStore()->getBaseUrl();
-                $email_from = $email_to[0];
 
-                $email_sender->setSubject($email_subject);
-                $email_sender->setBodyText($email_body);
-                $email_sender->setFrom($email_from, 'Gigya user deletion cron');
-                $email_sender->addTo($email_to);
-                $email_sender->send();
-
-                $this->logger->info('Gigya deletion cron: mail sent to: ' . implode(', ', $email_to) . ' with status ' . $job_status);
-            } catch (\Zend_Mail_Exception $e) {
+                $sent = $this->helper->sendPlainTextEmail(
+                    (array)$email_to,
+                    'Gigya user deletion cron',
+                    $email_subject,
+                    $email_body
+                );
+                if ($sent) {
+                    $this->logger->info(
+                        'Gigya deletion cron: mail sent to: ' . implode(', ', (array)$email_to)
+                        . ' with status ' . $job_status
+                    );
+                }
+            } catch (\Exception $e) {
                 $this->logger->info('Gigya deletion cron: unable to send email: ' . $e->getMessage());
             }
 
