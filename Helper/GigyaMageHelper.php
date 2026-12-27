@@ -289,8 +289,9 @@ class GigyaMageHelper extends AbstractHelper
     }
 
     /**
-     * CMS+Gigya environment params to send with Gigya API request
-     * @return array CMS+Gigya environment params tro send with Gigya API request
+     * CMS+Gigya environment params to send with Gigya API request.
+     * The "environment" value is a JSON-encoded string.
+     * @return array CMS+Gigya environment params to send with Gigya API request
      */
     protected function createEnvironmentParam(): array
     {
@@ -303,8 +304,14 @@ class GigyaMageHelper extends AbstractHelper
         $gigya_version = $this->_moduleList->getOne(self::MODULE_NAME)['setup_version'];
         $php_version = phpversion();
 
+        $environment = [
+            'cms_version'   => "Magento_{$magento_version}",
+            'gigya_version' => "Gigya_module_{$gigya_version}",
+            'php_version'   => $php_version,
+        ];
+
         $org_params = [];
-        $org_params["environment"] = "cms_version:Magento_{$magento_version},gigya_version:Gigya_module_{$gigya_version},php_version:{$php_version}";
+        $org_params["environment"] = json_encode($environment);
 
         return $org_params;
     }
